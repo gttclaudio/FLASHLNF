@@ -1,6 +1,17 @@
 import numpy as np
 import scipy.integrate as integrate
 
+
+def _require_vegas():
+    """Import the optional 'vegas' package, used only by method='vegas'."""
+    try:
+        import vegas
+    except ImportError as exc:
+        raise ImportError(
+            "method='vegas' requires the optional 'vegas' package (pip install vegas)."
+        ) from exc
+    return vegas
+
 def overlap_nquad(E1, E2, geometry, *, epsabs=1e-8, epsrel=1e-6, limit=80, complex_value=True):
 
     def vdot_times_jac(*vars_):
@@ -25,6 +36,7 @@ def overlap_nquad(E1, E2, geometry, *, epsabs=1e-8, epsrel=1e-6, limit=80, compl
 
 def overlap_vegas(E1, E2, geometry, *, neval=10_000, nitn_warmup=5, nitn_main=10, complex_value=True):
 
+    vegas = _require_vegas()
     integ = vegas.Integrator(geometry.bounds)
 
     def integrand_real(x):
@@ -83,6 +95,7 @@ def slice_integral(geometry, x_par_vec, integrand, k, e1, e2, method, epsabs=1e-
         result, _ = integrate.nquad(wrapped, bounds, opts=opts)
             
     elif method == "vegas":
+        vegas = _require_vegas()
         integ = vegas.Integrator(bounds)
         integ(wrapped, nitn=nitn_warmup, neval=max(1, neval // 3))
         integrated_value = integ(wrapped, nitn=nitn_main, neval=neval)

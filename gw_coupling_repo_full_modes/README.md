@@ -69,19 +69,19 @@ python src/gw_coupling_tt.py --mode TE011 --n-angles 5 --n-processes 1 --output-
 Run coupling calculation for axions to the TM010 mode:
 
 ```bash
-python src/coupling.py --mode TM010 --source axion --ouput-dir results
+python src/coupling.py --mode TM010 --source axion --output-dir results
 ```
 
 Run coupling calculation for dark photons to the TM010 mode:
 
 ```bash
-python src/coupling.py --mode TM010 --source dp --ouput-dir results
+python src/coupling.py --mode TM010 --source dp --output-dir results
 ```
 
 The TT-gauge calculation is also possible in the same script:
 
 ```bash
-python src/coupling.py --mode TM010 --source gw --ouput-dir results
+python src/coupling.py --mode TM010 --source gw --output-dir results
 ```
 
 ## What `--mode` means

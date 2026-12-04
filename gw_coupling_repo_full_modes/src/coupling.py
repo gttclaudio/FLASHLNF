@@ -221,6 +221,7 @@ def vector_integrand(beta, phi, Es):
 
 
 def scalar_integrand(beta, phi, coords, Bs, wave_number):
+    # Not wired into the CLI: the COMSOL CSVs contain no B-field columns.
     x, y, z = coords
     bx, by, bz = Bs
     
@@ -470,7 +471,7 @@ def parse_args():
     )
     parser.add_argument(
         "--source",
-        choices=["gw", "axion", "dp", "scalar"],
+        choices=["gw", "axion", "dp"],
         default="gw",
         help="Choose which particle the coupling is computed for.",
     )
