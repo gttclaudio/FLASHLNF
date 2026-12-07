@@ -1,7 +1,7 @@
 import numpy as np
 from tqdm import tqdm
 from coupling.utils import compute_k_pol
-from coupling.sources import gw_coupling, axion_coupling, dp_coupling, scalar_coupling
+from coupling.sources import gw_coupling, axion_coupling, dp_coupling, scalar_coupling, mdm_coupling
 from multiprocessing import Pool
 
 SOURCE_REGISTRY = {
@@ -9,6 +9,7 @@ SOURCE_REGISTRY = {
     "axion": axion_coupling,
     "dp": dp_coupling,
     "scalar": scalar_coupling,
+    "mdm": mdm_coupling,
 }
 
 class CouplingStrength:
@@ -76,7 +77,7 @@ class CouplingStrength:
 
     def _run_single(self):
 
-        if self.source == "axion":
+        if self.source in {"axion", "mdm"}:
             args = (self.cavity, self.mode, self.B)
 
         return self.kernel(args)

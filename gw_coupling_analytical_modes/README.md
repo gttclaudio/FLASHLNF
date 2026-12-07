@@ -1,13 +1,13 @@
 # Cavity coupling calculator from analytical modes
 
-This repository contains Python code for computing transverse-traceless (TT) gravitational-wave, axion, scalar and dark photon coupling for ideal cylindrical, spherical, and rectangular cavities, using analytical expressions for cavity modes.
+This repository contains Python code for computing transverse-traceless (TT) gravitational-wave, axion, scalar, dark photon and millicharged dark matter coupling for ideal cylindrical, spherical, and rectangular cavities, using analytical expressions for cavity modes.
 
 The implementation evaluates the directional coupling response of cavity eigenmodes to an incident gravitational wave by scanning over propagation angles $\beta$ and $\phi$, computing both GW polarization states (plus (parallel) and cross), or the coupling averaged over $\beta$ and $\phi$ for isotropically distributed scalar momenta or dark photon directions.
 
 The code supports automatic mode normalization, parallel evaluation, and export of coupling maps in a standard format.
 
 ## Definitions of coupling coefficients
-In the following expressions we define $\vec{E}_n(\vec{x})$ and $\vec{B}_n(\vec{x})$ the electric and magnetic field, respectively, for the cavity mode $n$. The cavity is taken to have a volume $V$ and have a homogeneous magnetic field in the $z$-direction $\vec{B} = B_0 \hat{z}$. Angles $\beta$ and $\phi$ are taken to represent the polar angles **towards which** a particular vector is pointing.
+In the following expressions we define $\vec{E}_n(\vec{x})$ and $\vec{B}_n(\vec{x})$ the electric and magnetic field, respectively, for the cavity mode $n$. The cavity is taken to have a volume $V$ and have a homogeneous magnetic field in the $z$-direction $\vec{B} = B_0 \hat{z}$. Angles $\beta$ and $\phi$ are taken to represent the polar angles **towards which** a particular vector is pointing. In the code, a direction $(\beta, \phi)$ is the unit vector $(-\sin\beta \sin\phi, \, \sin\beta \cos\phi, \, \cos\beta)$, i.e. $\phi$ is measured from the $y$-axis rather than the $x$-axis.
 
 ### Axions
 $$
@@ -31,18 +31,24 @@ $$
 for $\vec{k}(\beta, \phi)$ describing the wave vector describing a gravitational wave propagating in the $\beta, \phi$ direction, and $\vec{B}_{+, \times}(\beta, \phi)$ defined as
 
 $$
-\mathbf{B}_{+} = (\hat{B}_{\perp} \cdot \hat{e}_2) \mathbf{e}_1 + (\vec{B}_{\perp} \cdot \hat{e}_1) \hat{e}_2,
+\vec{B}_{+} = (\vec{B} \cdot \hat{e}_2) \hat{e}_1 + (\vec{B} \cdot \hat{e}_1) \hat{e}_2,
 $$
 
 $$
-\mathbf{B}_{\times} = -(\vec{B}_{\perp} \cdot \hat{e}_1) \hat{e}_1 + (\vec{B}_{\perp} \cdot \hat{e}_2) \hat{e}_2,
-$$
-
-$$
-B_{\parallel} = (\vec{B} \cdot \hat{k}) \hat{k}, \quad B_{\perp} = \mathbf{B} - (\mathbf{B} \cdot \hat{k}) \hat{k}.
+\vec{B}_{\times} = -(\vec{B} \cdot \hat{e}_1) \hat{e}_1 + (\vec{B} \cdot \hat{e}_2) \hat{e}_2,
 $$
 
 Where $\hat{k}(\beta, \phi)$ is the unit vector of the direction of gravitational wave propagation, and $\hat{e}_1(\beta, \phi)$ and $\hat{e}_2(\beta, \phi)$ are perpendicular unit vectors, which define the plus and cross polarisations.
+
+#### Total coupling to an unpolarised wave
+
+For an unpolarised wave the plus and cross polarisations are uncorrelated and carry equal power, so their interference averages to zero and the couplings add:
+
+$$
+C_\mathrm{gw}(\beta, \phi) = C^{+}_\mathrm{gw}(\beta, \phi) + C^{\times}_\mathrm{gw}(\beta, \phi).
+$$
+
+Since the direction average is linear, $\langle C_\mathrm{gw} \rangle = \langle C^{+}_\mathrm{gw} \rangle + \langle C^{\times}_\mathrm{gw} \rangle$, which is the `mean` summary key (`mean_p + mean_c`).
 
 ### Dark photons
 
@@ -60,6 +66,21 @@ $$
 $$
 
 where $\vec{k} (\beta, \phi)$ is the wave vector of the scalar particle. Then $\beta, \phi$ are averaged over for an isotropic momentum distribution. The phase term is important to include for scalars, because even for scalars constituting dark matter, the constant contribution from $e^{i \vec{k} (\beta, \phi) \cdot \vec{x}} \approx  1 + \vec{k} (\beta, \phi) \cdot \vec{x}$ leads to a 0 coupling.
+
+
+### Millicharged dark matter
+
+$$
+    C_\mathrm{mDM} = \frac{1}{V} \frac{ \left| \int \enspace \vec{E}_n^{*}(\vec{x}) \cdot \hat{j}(\vec{x}) \enspace dV\right|^2}{\int |\vec{E}_n(\vec{x})|^2 \enspace dV},
+$$
+
+where $\hat{j}$ is the normalised effective current of millicharged dark matter in the background magnetic field, which follows the symmetric-gauge vector potential of the field,
+
+$$
+\hat{j}(\vec{x}) = \frac{\hat{B} \times (\vec{x} - \vec{x}_\mathrm{axis})}{\ell},
+$$
+
+with the magnet axis $\vec{x}_\mathrm{axis}$ assumed to pass through the cavity centre (coaxial magnet). The normalisation length is $\ell = R$ for cylindrical and spherical cavities and $\ell = \sqrt{ab}$ for rectangular cavities, following the conventions of [arXiv:2611.25846](https://arxiv.org/abs/2611.25846) and its accompanying code. As for axions, $\beta$ and $\phi$ are not parameters. The mDM signal oscillates at $\omega = 2 m_\phi$, so a mode of frequency $f$ probes $m_\phi = h f / 2$.
 
 
 ## Repository structure
@@ -154,6 +175,19 @@ python coupling_calculator.py \
     --n-processes 8
 ```
 
+### Millicharged dark matter
+
+Millicharged dark matter couples to TE modes (e.g. `TE011` for a cylinder, `TE021`/`TE201` for a rectangular cavity) and computes a single value:
+
+```bash
+python coupling_calculator.py \
+    --geometry cylindrical \
+    --mode TE011 \
+    --R 0.05 \
+    --L 0.05 \
+    --source "mdm"
+```
+
 ## Parameters
 
 ### Geometry selection
@@ -180,8 +214,9 @@ Supported values:
 * `dp`
 * `axion`
 * `scalar`
+* `mdm`
 
-**Axion** couplings only compute a single value. **GW** coupling averages over propagation direction. **DP** coupling (dark photon) averages over dark photon direction. **Scalar** coupling allows for an extra parameter --wavenumber, which takes in the wavenumber of the scalar in $\mathrm{m}^{-1}$, allowing for DM or non-DM scalar coupling calculations.
+**Axion** and **mDM** (millicharged dark matter) couplings only compute a single value. **GW** coupling averages over propagation direction. **DP** coupling (dark photon) averages over dark photon direction. **Scalar** coupling allows for an extra parameter --wavenumber, which takes in the wavenumber of the scalar in $\mathrm{m}^{-1}$, allowing for DM or non-DM scalar coupling calculations.
 
 ### Mode selection
 
@@ -205,7 +240,7 @@ TMa
 TMb
 ```
 
-while rectangular cavities evaluate a single mode family.
+while rectangular cavities evaluate a single mode family. Rectangular indices are $(m, n, p)$ along $(x, y, z)$: TM modes require $m, n \geq 1$, while TE modes require $p \geq 1$ and at least one of $m, n \geq 1$ (e.g. `TE021`, `TE201`).
 
 ### Geometry parameters
 
@@ -252,7 +287,7 @@ results/
     └── TT_gauge_TE101_218.3000MHz.pkl
 ```
 
-Filenames are prefixed by source: `TT_gauge_` for `gw`, `DP_` for `dp`, `axion_` for `axion`, and `scalar_` for `scalar`.
+Filenames are prefixed by source: `TT_gauge_` for `gw`, `DP_` for `dp`, `axion_` for `axion`, `scalar_` for `scalar`, and `mDM_` for `mdm`.
 
 Each output file is a pickled dictionary with two keys, `"results"` and `"summary"`:
 
@@ -296,7 +331,7 @@ Summary:
 mean, max        # mean/max of coupling over the beta/phi scan
 ```
 
-**`axion`**
+**`axion`** and **`mdm`**
 
 Columns:
 
@@ -318,9 +353,24 @@ Common metadata:
 geometry
 mode
 frequency_mhz
+mass_ev       # particle mass probed by the mode [eV]; not stored for gw (massless)
 ```
 
+The mass follows from the mode angular frequency $\omega = 2\pi f$ and each source's dispersion relation (with $\hbar = c = 1$):
+
+| Source | Relation | `mass_ev` |
+|---|---|---|
+| `axion`, `dp` | $\omega = m$ | $h f$ |
+| `mdm` | $\omega = 2 m_\phi$ | $h f / 2$ |
+| `scalar` | $\omega^2 = m^2 + k^2$ | $\sqrt{(hf)^2 - (\hbar c k)^2}$, with $k$ from `--wavenumber`; `NaN` if $c k > \omega$ |
+
 `n_beta` and `n_phi` are also stored, but only for `gw` and `dp` sources.
+
+For the `mdm` source:
+
+```text
+mdm_length    # normalisation length of the mDM current [m]
+```
 
 For rectangular cavities:
 

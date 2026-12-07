@@ -34,6 +34,24 @@ def axion_coupling(args):
 
     return coupling
 
+def mdm_coupling(args):
+    cavity, mode, B_field = args
+
+    V = cavity.volume()
+    B_hat = B_field / np.linalg.norm(B_field)
+    length = cavity.mdm_length()
+    center = cavity.center()
+
+    # Symmetric-gauge source j = B_hat x (x - x_axis) / length, with the magnet axis through the cavity centre
+    def E1(Y): return mode.E(Y)
+    def E2(Y): return cavity.cart_vec_to_native(np.cross(B_hat, cavity.native_to_cart(Y) - center) / length, Y)
+
+    coupling = np.abs(cavity.overlap_integral(E1, E2,
+                                              method="nquad", epsabs=1e-8,
+                                              epsrel=1e-6, limit=80, complex_value=True))**2 / V
+
+    return coupling
+
 def dp_coupling(args):
     cavity, mode, k = args
   

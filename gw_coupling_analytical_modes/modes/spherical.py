@@ -120,25 +120,25 @@ class SphericalMode(CavityMode):
 
             Br = - n * (n+1) / (k * Y[0]**2) * jn_hat(n, root_np * Y[0] / R) * lpmv(m, n, np.cos(Y[1])) * np.cos(m * Y[2])
             Btheta = - 1 / (Y[0]) * jn_hat_der(n, root_np * Y[0] / R) * dPnm_dtheta(n, m, Y[1]) * np.cos(m * Y[2])
-            Bphi = m / (Y[0] * sin_theta_safe) * jn_hat(n, root_np * Y[0] / R) * lpmv(n, m, np.cos(Y[1])) * np.sin(m * Y[2])
+            Bphi = m / (Y[0] * sin_theta_safe) * jn_hat_der(n, root_np * Y[0] / R) * lpmv(m, n, np.cos(Y[1])) * np.sin(m * Y[2])
 
         elif self.mode_name == 'TEb':
 
             Br = - n * (n+1) / (k * Y[0]**2) * jn_hat(n, root_np * Y[0] / R) * lpmv(m, n, np.cos(Y[1])) * np.sin(m * Y[2])
             Btheta = - 1 / (Y[0]) * jn_hat_der(n, root_np * Y[0] / R) * dPnm_dtheta(n, m, Y[1]) * np.sin(m * Y[2])
-            Bphi = - m / (Y[0] * sin_theta_safe) * jn_hat(n, root_np * Y[0] / R) * lpmv(n, m, np.cos(Y[1])) * np.cos(m * Y[2])
+            Bphi = - m / (Y[0] * sin_theta_safe) * jn_hat_der(n, root_np * Y[0] / R) * lpmv(m, n, np.cos(Y[1])) * np.cos(m * Y[2])
             
         elif self.mode_name == 'TMa':
 
             Br = 0.0
             Btheta = - m / (k * Y[0] * sin_theta_safe) * jn_hat(n, root_np * Y[0] / R) * lpmv(m, n, np.cos(Y[1])) * np.sin(m * Y[2])
-            Bphi = -1 / (k * Y[0]) * jn_hat(n, root_np * Y[0] / R) * dPnm_dtheta(m, n, Y[1]) * np.cos(m * Y[2])
+            Bphi = -1 / (k * Y[0]) * jn_hat(n, root_np * Y[0] / R) * dPnm_dtheta(n, m, Y[1]) * np.cos(m * Y[2])
 
         elif self.mode_name == 'TMb':
 
             Br = 0.0
             Btheta = m / (k * Y[0] * sin_theta_safe) * jn_hat(n, root_np * Y[0] / R) * lpmv(m, n, np.cos(Y[1])) * np.cos(m * Y[2])
-            Bphi = -1 / (k * Y[0]) * jn_hat(n, root_np * Y[0] / R) * dPnm_dtheta(m, n, Y[1]) * np.sin(m * Y[2])
+            Bphi = -1 / (k * Y[0]) * jn_hat(n, root_np * Y[0] / R) * dPnm_dtheta(n, m, Y[1]) * np.sin(m * Y[2])
             
         else:
             raise ValueError(f"Invalid mode {self.mode_name} {self.mode_ind}")
@@ -147,7 +147,7 @@ class SphericalMode(CavityMode):
         
     # ---------------- normalized fields ----------------
     def E(self, Y):
-        if self.norm is None:
+        if self.norm_E is None:
             raise RuntimeError("Mode not normalized")
         return self.E_prenorm(Y)/np.sqrt(self.norm_E)
         
@@ -206,8 +206,8 @@ def find_zero(n, p, function, x_max=100, num_points=10000):
         if ys[i]*ys[i+1] < 0:
             zero = brentq(lambda x: function(n, x), xs[i], xs[i+1])
             zeros.append(zero)
-            if len(zeros) > p:
+            if len(zeros) == p:
                 break
-    if not zeros:
-        raise ValueError(f"No zero found for n={n}, p={p}")
-    return zeros[-1]
+    if len(zeros) < p:
+        raise ValueError(f"Fewer than {p} zeros found for n={n} below x={x_max}")
+    return zeros[p - 1]

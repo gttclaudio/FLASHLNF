@@ -1,6 +1,6 @@
 # Cavity coupling calculator
 
-This repository contains Python code for computing transverse-traceless (TT) gravitational-wave coupling from COMSOL cavity-field CSV data (where it is assumed the magnetic field points in the z-direction). In addition, it can compute couplings to axion and dark photon particles from the same data.
+This repository contains Python code for computing transverse-traceless (TT) gravitational-wave coupling from COMSOL cavity-field CSV data (where it is assumed the magnetic field points in the z-direction). In addition, it can compute couplings to axion, dark photon and millicharged dark matter particles from the same data.
 
 Two full mode files are included in `data/`:
 
@@ -78,11 +78,55 @@ Run coupling calculation for dark photons to the TM010 mode:
 python src/coupling.py --mode TM010 --source dp --output-dir results
 ```
 
+Run coupling calculation for millicharged dark matter (mDM) to the TE011 mode:
+
+```bash
+python src/coupling.py --mode TE011 --source mdm --radius-mm 955.33 --output-dir results
+```
+
+The mDM source is the normalised effective current $\hat{j} = \hat{z} \times \vec{\rho} / R$, circulating around the magnet axis, which is assumed to be the cavity axis at $x = y = 0$ in the CSV coordinates. Here $\vec{\rho}$ is the transverse position and $R$ is the cavity radius given by `--radius-mm`. If `--radius-mm` is omitted, $R$ is estimated as the largest sampled transverse radius in the CSV, which is only accurate to the grid spacing. The coupling is
+
+$$
+C_\mathrm{mDM} = \frac{1}{V} \frac{\left| \int \vec{E}_n \cdot \hat{j} \, dV \right|^2}{\int |\vec{E}_n|^2 \, dV},
+$$
+
+and the mode at frequency $f$ probes the mDM mass $m_\phi = h f / 2$, since the signal oscillates at $\omega = 2 m_\phi$.
+
 The TT-gauge calculation is also possible in the same script:
 
 ```bash
 python src/coupling.py --mode TM010 --source gw --output-dir results
 ```
+
+### Gravitational-wave coupling
+
+The TT-gauge coupling uses the same definition as the analytical-modes code,
+
+$$
+C_\mathrm{gw}^{+, \times} (\beta, \phi) = \frac{1}{B_0^2 V} \frac{ \left| \int \vec{E}_n(\vec{x}) \cdot \hat{j}^{+, \times}_\mathrm{eff} (\vec{x}; \beta, \phi) \, dV \right|^2}{ \int |\vec{E}_n(\vec{x})|^2 \, dV}, \qquad \hat{j}^{+, \times}_\mathrm{eff} = e^{-i \vec{k}(\beta, \phi) \cdot \vec{x}} \vec{B}_{+, \times}(\beta, \phi),
+$$
+
+with
+
+$$
+\vec{B}_{+} = (\vec{B} \cdot \hat{e}_2) \hat{e}_1 + (\vec{B} \cdot \hat{e}_1) \hat{e}_2,
+$$
+
+$$
+\vec{B}_{\times} = -(\vec{B} \cdot \hat{e}_1) \hat{e}_1 + (\vec{B} \cdot \hat{e}_2) \hat{e}_2,
+$$
+
+where $\hat{k}(\beta, \phi)$ is the propagation direction and $\hat{e}_1(\beta, \phi)$, $\hat{e}_2(\beta, \phi)$ are perpendicular unit vectors defining the plus and cross polarisations. As in the analytical code, a direction $(\beta, \phi)$ is the unit vector $(-\sin\beta \sin\phi, \, \sin\beta \cos\phi, \, \cos\beta)$, i.e. $\phi$ is measured from the $y$-axis rather than the $x$-axis. The same parametrisation is used for the dark photon polarisation.
+
+#### Total coupling to an unpolarised wave
+
+For an unpolarised wave the plus and cross polarisations are uncorrelated and carry equal power, so their interference averages to zero and the couplings add:
+
+$$
+C_\mathrm{gw}(\beta, \phi) = C^{+}_\mathrm{gw}(\beta, \phi) + C^{\times}_\mathrm{gw}(\beta, \phi).
+$$
+
+Since the direction average is linear, $\langle C_\mathrm{gw} \rangle = \langle C^{+}_\mathrm{gw} \rangle + \langle C^{\times}_\mathrm{gw} \rangle$, which is the `mean` summary key (`mean_p + mean_c`).
 
 ## What `--mode` means
 
@@ -208,6 +252,36 @@ Each output file is a dictionary with two keys, `"results"` and `"summary"`:
   ```
 
   the mean and max coupling over the beta/phi scan.
+
+For millicharged dark matter:
+
+```text
+results/mDM_TE011_218.3000MHz.pkl
+```
+
+Each output file is a dictionary with two keys, `"results"` and `"summary"`:
+
+- `"results"` is a pandas DataFrame with a single column:
+
+  ```text
+  coupling
+  ```
+
+  and metadata in `DataFrame.attrs`:
+
+  ```text
+  mdm_length    # radius normalising the mDM current [m]
+  ```
+
+- `"summary"` is a dictionary:
+
+  ```text
+  mean, max
+  ```
+
+  both equal to the single computed value, as for the axion.
+
+For axion, dark photon and mDM outputs, `DataFrame.attrs` also holds `mass_ev`, the particle mass in eV probed by the mode at frequency $f$: $m = h f$ for the axion and dark photon ($\omega = m$) and $m_\phi = h f / 2$ for mDM ($\omega = 2 m_\phi$). GW outputs have no mass entry, since the graviton is massless.
 
 ### Loading the output
 

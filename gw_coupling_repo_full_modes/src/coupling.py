@@ -1,5 +1,5 @@
 """
-Compute couplings to gravitational waves in TT-gauge, axions and dark photons from cavity-field CSV data.
+Compute couplings to gravitational waves in TT-gauge, axions, dark photons and millicharged dark matter from cavity-field CSV data.
 
 This module reads electromagnetic field maps exported from COMSOL, assigns finite-volume
 weights to sampled grid points, and evaluates couplings to GWs and dark photons over a scan of
@@ -47,6 +47,19 @@ from tqdm import tqdm
 
 EPSILON_0 = 8.854e-12
 SPEED_OF_LIGHT = 2.998e8
+PLANCK_CONSTANT_EV_S = 4.1357e-15
+
+
+def particle_mass_ev(coupling_type, freq_hz):
+    """Mass [eV] of the particle that a mode at freq_hz is resonant with, or None for (massless) GWs."""
+    if coupling_type == "gw":
+        return None
+    if coupling_type == "mdm":
+        # The mDM signal oscillates at twice the field mass, omega = 2 m_phi
+        return PLANCK_CONSTANT_EV_S * freq_hz / 2.0
+    # axion and dark photon: non-relativistic dark matter, omega = m
+    return PLANCK_CONSTANT_EV_S * freq_hz
+
 
 MODE_FILES = {
     "TE011": "FLASH_LF_TE011_218.3MHz.csv",
@@ -192,7 +205,7 @@ def gw_tt_integrand(beta, phi, coords, Es, freq_hz):
     cos_beta = np.cos(beta)
 
     propagation_coordinate = sin_beta * y_phi + cos_beta * z
-    tt_phase = phase(propagation_coordinate, wave_number)
+    tt_phase = phase(-propagation_coordinate, wave_number)  # exp(-i k.x), as in the analytical code
 
     j_eff_x = sin_beta * tt_phase
     j_eff_y = sin_beta * cos_beta * tt_phase
@@ -208,6 +221,14 @@ def axion_integrand(Es):
     _, _, ez = Es
 
     return ez
+
+
+def mdm_integrand(coords, Es, length_m):
+    """Millicharged-DM source j = z_hat x rho / length, circulating around the magnet axis at x = y = 0."""
+    x, y, _ = coords
+    ex, ey, _ = Es
+
+    return (ex * (-y) + ey * x) / length_m
 
 
 def vector_integrand(beta, phi, Es):
@@ -278,7 +299,7 @@ def parse_mode_and_frequency(csv_path):
     return mode, freq_mhz * 1e6
 
 
-def run_scan_for_csv(csv_path, coupling_type, z_min_mm=0.0, z_max_mm=1500.0, n_angles=201, n_processes=6, output_dir=None):
+def run_scan_for_csv(csv_path, coupling_type, z_min_mm=0.0, z_max_mm=1500.0, n_angles=201, n_processes=6, output_dir=None, radius_mm=None):
     """Run the coupling scan for one CSV file."""
     csv_path = Path(csv_path)
     output_dir = Path(output_dir) if output_dir is not None else csv_path.parent
@@ -327,6 +348,39 @@ def run_scan_for_csv(csv_path, coupling_type, z_min_mm=0.0, z_max_mm=1500.0, n_a
             }
 
         print(f"Axion coupling computed to be {result:.5f}")
+
+    elif coupling_type == "mdm":
+
+        label = "mDM"
+
+        if radius_mm is None:
+            radius_mm = float(np.max(np.hypot(df["x"], df["y"])))
+            print(f"No --radius-mm given; using the largest sampled radius {radius_mm:.2f} mm (grid-resolution estimate)")
+        length_m = radius_mm * 1e-3
+
+        result = coupling(
+            mdm_integrand,
+            denominator,
+            volume_weights,
+            coords,
+            Es,
+            length_m,
+        )
+
+        df_results = pd.DataFrame({
+            "coupling": [result]
+        })
+        df_results.attrs = {"mdm_length": length_m}
+
+        pickle_data = {
+                "results": df_results,
+                "summary": {
+                    "mean": result,
+                    "max": result
+                }
+            }
+
+        print(f"Millicharged DM coupling computed to be {result:.5f} (length = {length_m:.4f} m)")
     
     else:
 
@@ -416,6 +470,11 @@ def run_scan_for_csv(csv_path, coupling_type, z_min_mm=0.0, z_max_mm=1500.0, n_a
             print(f"Maximum dark photon coupling for a polarised signal computed to be {max_coupling:.5f}")
         
 
+    mass_ev = particle_mass_ev(coupling_type, freq_hz)
+    if mass_ev is not None:
+        pickle_data["results"].attrs["mass_ev"] = mass_ev
+        print(f"Particle mass probed by the mode: m = {mass_ev:.4e} eV")
+
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"{label}_{mode}_{freq_hz / 1e6:.4f}MHz.pkl"
     
@@ -471,7 +530,7 @@ def parse_args():
     )
     parser.add_argument(
         "--source",
-        choices=["gw", "axion", "dp"],
+        choices=["gw", "axion", "dp", "mdm"],
         default="gw",
         help="Choose which particle the coupling is computed for.",
     )
@@ -504,6 +563,7 @@ def parse_args():
     parser.add_argument("--n-angles", type=int, default=201, help="Number of beta and phi grid points.")
     parser.add_argument("--n-processes", type=int, default=6, help="Number of multiprocessing workers.")
     parser.add_argument("--output-dir", default="results", help="Folder for output pickle files. Default: results.")
+    parser.add_argument("--radius-mm", type=float, default=None, help="Cavity radius [mm] normalising the mDM source. Default: largest sampled radius in the CSV.")
     return parser.parse_args()
 
 
@@ -516,6 +576,7 @@ if __name__ == "__main__":
         n_angles=args.n_angles,
         n_processes=args.n_processes,
         output_dir=args.output_dir,
+        radius_mm=args.radius_mm,
     )
 
     if args.csv:

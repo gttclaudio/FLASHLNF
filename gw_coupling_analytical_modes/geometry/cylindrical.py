@@ -72,3 +72,7 @@ class CylindricalCavity(Cavity):
     def volume(self):
         return np.pi * self.R**2 * self.L
 
+    # ---------------- mDM normalisation length ----------------
+    def mdm_length(self):
+        return self.R
+

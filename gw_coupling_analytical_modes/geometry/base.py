@@ -62,3 +62,9 @@ class Cavity(ABC):
     @abstractmethod
     def volume(self):
         pass
+
+    # ---------- mDM normalisation length ----------
+    @abstractmethod
+    def mdm_length(self):
+        """Return the length used to normalise the mDM source current j = B_hat x (x - x_axis) / length."""
+        pass

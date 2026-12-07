@@ -71,3 +71,7 @@ class SphericalCavity(Cavity):
     # ---------------- volume ----------------
     def volume(self):
         return 4/3 * np.pi * self.R**3
+
+    # ---------------- mDM normalisation length ----------------
+    def mdm_length(self):
+        return self.R

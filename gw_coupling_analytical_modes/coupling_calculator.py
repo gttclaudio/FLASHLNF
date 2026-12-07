@@ -1,6 +1,7 @@
 import argparse, os, pickle
 import numpy as np
 import pandas as pd
+from scipy.constants import hbar, c, e
 
 from geometry import CylindricalCavity, SphericalCavity, RectangularCavity
 from modes import CylindricalMode, SphericalMode, RectangularMode
@@ -16,7 +17,7 @@ def parse_args():
     parser.add_argument("--geometry", choices=["rectangular", "cylindrical", "spherical"], default="cylindrical", help="Cavity geometry type")
     
     # Source term selection
-    parser.add_argument("--source", choices=["gw", "axion", "scalar", "dp"], default="gw", help="Source term type")
+    parser.add_argument("--source", choices=["gw", "axion", "scalar", "dp", "mdm"], default="gw", help="Source term type")
     parser.add_argument("--wavenumber", type=float, default=1, help="Particle wavenumber in units of [m^-1]")
 
     # Mode selection
@@ -50,7 +51,28 @@ def make_filename(args, freq_mhz):
         return f"axion_{args.mode}_{freq_mhz:.4f}MHz.pkl"
     if args.source == "scalar":
         return f"scalar_{args.mode}_{freq_mhz:.4f}MHz.pkl"
+    if args.source == "mdm":
+        return f"mDM_{args.mode}_{freq_mhz:.4f}MHz.pkl"
     
+def particle_mass_ev(source, freq_hz, wavenumber=0.0):
+    """Mass [eV] of the particle that a mode at freq_hz is resonant with, or None for (massless) GWs."""
+    omega = 2 * np.pi * freq_hz
+    if source == "gw":
+        return None
+    if source == "mdm":
+        # The mDM signal oscillates at twice the field mass, omega = 2 m_phi
+        return hbar * omega / (2 * e)
+    if source == "scalar":
+        # Relativistic dispersion omega^2 = m^2 + k^2; undefined if c k > omega
+        mass_sq = omega**2 - (c * wavenumber)**2
+        if mass_sq < 0:
+            print(f"[WARNING] c k > omega for --wavenumber {wavenumber}; no physical scalar mass, storing NaN.")
+            return np.nan
+        return hbar * np.sqrt(mass_sq) / e
+    # axion and dark photon: non-relativistic dark matter, omega = m
+    return hbar * omega / e
+
+
 def compute_mode_sum(cavity, mode_class, mode_names, mode_ind, source, k_scale=1.0, beta_vals=None, phi_vals=None, pol=None, nproc=1):
     results = []
 
@@ -186,6 +208,22 @@ def main():
             "max": C,
         }
 
+    elif args.source == "mdm":
+
+        C = compute_mode_sum(cavity=cavity, mode_class=mode_class, mode_names=mode_name_arr, mode_ind=mode_ind, source=args.source, 
+                             beta_vals=None, phi_vals=None, pol=None, nproc=args.n_processes)
+
+        print(f"[INFO] Results for coupling strength to millicharged dark matter:")
+        print(f"C = {C:.4f}")
+
+        records = []
+        records.append({"coupling": C})
+
+        summary = {
+            "mean": C,
+            "max": C,
+        }
+
 
     elif args.source == "scalar":
 
@@ -215,6 +253,10 @@ def main():
             "max": max_C,
         }
 
+    mass_ev = particle_mass_ev(args.source, freq_mhz * 1e6, args.wavenumber)
+    if mass_ev is not None:
+        print(f"[INFO] Particle mass probed by the mode: m = {mass_ev:.4e} eV")
+
     filename = make_filename(args, freq_mhz)
 
     df = pd.DataFrame(records)
@@ -227,6 +269,16 @@ def main():
     if args.source in ["gw", "dp"]:
         df.attrs.update({
             "n_beta": args.n_beta, "n_phi": args.n_phi,
+        })
+
+    if mass_ev is not None:
+        df.attrs.update({
+            "mass_ev": mass_ev,
+        })
+
+    if args.source == "mdm":
+        df.attrs.update({
+            "mdm_length": cavity.mdm_length(),
         })
 
     if args.geometry == "rectangular":

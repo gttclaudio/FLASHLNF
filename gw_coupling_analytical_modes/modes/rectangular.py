@@ -27,12 +27,15 @@ class RectangularMode(CavityMode):
         if any(i < 0 for i in (m, n, p)):
             raise ValueError("Mode indices must be non-negative")
             
-        if m == 0 or n == 0:
+        if self.mode_name == "TM":
+            if m == 0 or n == 0:
                 raise ValueError("Rectangular TM modes require m >= 1 and n >= 1")
 
         if self.mode_name == "TE":
             if p == 0:
                 raise ValueError("Rectangular TE modes require p >= 1")
+            if m == 0 and n == 0:
+                raise ValueError("Rectangular TE modes require m >= 1 or n >= 1")
             
 
     # ---------------- wavevector ----------------
@@ -63,7 +66,7 @@ class RectangularMode(CavityMode):
         elif self.mode_name == 'TM':
 
             Ex = -1 / (k**2 - (p * np.pi / c)**2 ) * (m * np.pi / a) * (p * np.pi / c)  * np.cos(m * np.pi / a * Y[0]) * np.sin(n * np.pi / b * Y[1]) * np.sin(p * np.pi / c * Y[2])
-            Ey = 1 / (k**2 - (p * np.pi / c)**2 ) * (n * np.pi / b) * (p * np.pi / c)  * np.sin(m * np.pi / a * Y[0]) * np.cos(n * np.pi / b * Y[1]) * np.sin(p * np.pi / c * Y[2])
+            Ey = -1 / (k**2 - (p * np.pi / c)**2 ) * (n * np.pi / b) * (p * np.pi / c)  * np.sin(m * np.pi / a * Y[0]) * np.cos(n * np.pi / b * Y[1]) * np.sin(p * np.pi / c * Y[2])
             Ez = np.sin(m * np.pi / a * Y[0]) * np.sin(n * np.pi / b * Y[1]) * np.cos(p * np.pi / c * Y[2])
 
         return np.array([Ex, Ey, Ez])
@@ -79,8 +82,8 @@ class RectangularMode(CavityMode):
         
         if self.mode_name == 'TE':
 
-            Bx = - 1 / (k**2 - (p * np.pi / c)**2 ) * (m * np.pi / a) * (n * np.pi / b) * np.sin(m * np.pi / a * Y[0]) * np.cos(n * np.pi / b * Y[1]) * np.cos(p * np.pi / c * Y[2])
-            By = 1 / (k**2 - (p * np.pi / c)**2 ) * (m * np.pi / a) * (p * np.pi / c) * np.cos(m * np.pi / a * Y[0]) * np.sin(n * np.pi / b * Y[1]) * np.sin(p * np.pi / c * Y[2])
+            Bx = - 1 / (k**2 - (p * np.pi / c)**2 ) * (m * np.pi / a) * (p * np.pi / c) * np.sin(m * np.pi / a * Y[0]) * np.cos(n * np.pi / b * Y[1]) * np.cos(p * np.pi / c * Y[2])
+            By = - 1 / (k**2 - (p * np.pi / c)**2 ) * (n * np.pi / b) * (p * np.pi / c) * np.cos(m * np.pi / a * Y[0]) * np.sin(n * np.pi / b * Y[1]) * np.cos(p * np.pi / c * Y[2])
             Bz =  np.cos(m * np.pi / a * Y[0]) * np.cos(n * np.pi / b * Y[1]) * np.sin(p * np.pi / c * Y[2])
 
         elif self.mode_name == 'TM':
@@ -93,7 +96,7 @@ class RectangularMode(CavityMode):
 
     # ---------------- normalized fields ----------------
     def E(self, Y):
-        if self.norm is None:
+        if self.norm_E is None:
             raise RuntimeError("Mode not normalized")
         return self.E_prenorm(Y)/np.sqrt(self.norm_E)
         

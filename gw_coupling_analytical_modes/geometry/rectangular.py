@@ -59,3 +59,8 @@ class RectangularCavity(Cavity):
     # ---------------- volume ----------------
     def volume(self):
         return self.a * self.b * self.c
+
+    # ---------------- mDM normalisation length ----------------
+    def mdm_length(self):
+        # Convention of the mDM resonant-cavity paper's code: L_ref = sqrt(L_x L_y)
+        return np.sqrt(self.a * self.b)
